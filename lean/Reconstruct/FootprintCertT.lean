@@ -810,6 +810,8 @@ def fpStepInstrT (ad : List (Ty × Nat)) (r : FpTree) : Instr → FpTree
   | .madLo t d a b c => r.set ad (.bits t.width) d.idx (pureMk3 (.madLo t) (r.opnd a) (r.opnd b) (r.opnd c))
   | .madWide t d a b c => r.set ad (.bits t.width.dbl) d.idx (pureMk3 (.madWide t) (r.opnd a) (r.opnd b) (r.opnd c))
   | .bfe t d a p n => r.set ad (.bits t.width) d.idx (pureMk3 (.bfe t) (r.opnd a) (r.opnd p) (r.opnd n))
+  | .bfi t d a b p n => r.set ad (.bits t.width) d.idx
+      (bfiTerm t.width (r.opnd a) (r.opnd b) (r.opnd p) (r.opnd n))
   | .popc t d a => r.set ad B32 d.idx (pureMk1 (.popc t) (r.opnd a))
   | .setp c t d a b => r.set ad .pred d.idx (pureMk2 (.setp c t) (r.opnd a) (r.opnd b))
   | .pbin op d a b => r.set ad .pred d.idx (pureMk2 (.pbin op) (r.opnd a) (r.opnd b))
@@ -820,6 +822,10 @@ def fpStepInstrT (ad : List (Ty × Nat)) (r : FpTree) : Instr → FpTree
       r.set ad (.bits dw) d.idx (pureMk1 (.cvt ss st sd dt dw) (r.opnd a))
     else r.havoc [(.bits dw, d.idx)]
   | i => r.havoc i.dsts
+
+-- The low bytes of the controls select bits 6..63, retaining the six low bits of the base operand.
+example : (fpStepInstrT [] .empty (.bfi ⟨.b, .w64⟩ ⟨0⟩ (.imm 18) (.imm 319)
+    (.imm 262) (.imm 314))).get B64 0 = .const 1215 := rfl
 
 private theorem fpSetLdvParamT_disjoint {ad : List (Ty × Nat)} {t : ITy} {w : Width} {off : ℤ} :
     ∀ (j : Nat) {r : FpTree} (ds : List (Reg (.bits w))),

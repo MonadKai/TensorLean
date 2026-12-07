@@ -1,6 +1,7 @@
 import PtxSem.Symbolic.MetaTheory.GridSoundVal
 import Reconstruct.StructuralCert
 import Reconstruct.PureCert
+import Reconstruct.FootprintBfi
 import Reconstruct.GridBridge
 
 /-!
@@ -3354,6 +3355,8 @@ def fpStepInstr (ad : List (Ty × Nat)) (r : FpRegs) : Instr → FpRegs
   | .madLo t d a b c => r.set ad (.bits t.width) d.idx (pureMk3 (.madLo t) (r.opnd a) (r.opnd b) (r.opnd c))
   | .madWide t d a b c => r.set ad (.bits t.width.dbl) d.idx (pureMk3 (.madWide t) (r.opnd a) (r.opnd b) (r.opnd c))
   | .bfe t d a p n => r.set ad (.bits t.width) d.idx (pureMk3 (.bfe t) (r.opnd a) (r.opnd p) (r.opnd n))
+  | .bfi t d a b p n => r.set ad (.bits t.width) d.idx
+      (bfiTerm t.width (r.opnd a) (r.opnd b) (r.opnd p) (r.opnd n))
   | .popc t d a => r.set ad B32 d.idx (pureMk1 (.popc t) (r.opnd a))
   | .setp c t d a b => r.set ad .pred d.idx (pureMk2 (.setp c t) (r.opnd a) (r.opnd b))
   | .pbin op d a b => r.set ad .pred d.idx (pureMk2 (.pbin op) (r.opnd a) (r.opnd b))
@@ -3512,6 +3515,23 @@ theorem fpStepInstr_sound {ad : List (Ty × Nat)} {L : Launch 𝕜} {tid : Nat}
     have hget := hst (.bits t.width) d.idx
     simp only [SymRegs.step, SymRegs.get_set, and_self, ↓reduceIte] at hget
     exact fpDescribes_of_symSet hr rfl hex hget (eval_pureMk3_opnd henv.noInit r (by simp) a p n)
+  | bfi t d a b p n =>
+    simp only [exec] at hex
+    obtain ⟨x, hx, hex⟩ := withInt_next hex
+    obtain ⟨y, hy, hex⟩ := withInt_next hex
+    obtain ⟨pos, hp, hex⟩ := withInt_next hex
+    obtain ⟨len, hn, hex⟩ := withInt_next hex
+    cases hex
+    refine hr.set d (reads_int ?_)
+    intro z hz
+    rw [bfiTerm_eval] at hz
+    simp only [Option.bind_eq_bind, Option.bind_eq_some_iff, Option.pure_def, Option.some.injEq] at hz
+    obtain ⟨xa, ha, xb, hb, xp, hpos, xl, hlen, rfl⟩ := hz
+    obtain rfl := Option.some.inj ((hr.opnd henv.noInit a xa ha).1.symm.trans hx)
+    obtain rfl := Option.some.inj ((hr.opnd henv.noInit b xb hb).1.symm.trans hy)
+    obtain rfl := Option.some.inj ((hr.opnd henv.noInit p xp hpos).1.symm.trans hp)
+    obtain rfl := Option.some.inj ((hr.opnd henv.noInit n xl hlen).1.symm.trans hn)
+    rfl
   | popc t d a =>
     have hst := step_popc (site := 0) hsym hbase hex
     have hget := hst B32 d.idx
