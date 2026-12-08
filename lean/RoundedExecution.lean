@@ -8,6 +8,35 @@ binary32 value of an approximate exponential; an unsupported input fails closed.
 namespace RoundedExecution
 open PtxSem.Semantics PtxSem.Symbolic ErrorBound
 
+/-- Candidate finite binary32 exponential. Select the nearest-even result of
+ideal 2^x when an integer interval resolves its rounding. The instruction
+applies input/output FTZ separately. Positive overflow is outside this callback. -/
+def exp2Word (x : ℚ) : Option ℚ := do
+  let n := x.den.log2
+  guard (n ≤ 149 && 2^n == x.den && x < 128)
+  -- Half the smallest subnormal ties to the even zero encoding.
+  if x ≤ -150 then return 0
+  let whole := x.floor
+  -- Euclidean remainder gives x = whole + fraction / x.den even for x < 0.
+  let fraction := (x.num % x.den).toNat
+  let power : ℚ := (2 : ℚ)^whole
+  let scale : ℕ := 2^96
+  let mut low := scale
+  let mut high := scale
+  let mut factorLo := 2*scale
+  let mut factorHi := 2*scale
+  for j in [:n] do
+    factorLo := (factorLo*scale).sqrt
+    factorHi := (factorHi*scale).sqrt + 1
+    if fraction.testBit (n-1-j) then
+      low := low*factorLo/scale
+      high := (high*factorHi+scale-1)/scale
+  -- Scale the enclosure before rounding, including at the subnormal boundary.
+  let round (z : ℕ) : ℚ := Spec.Numerics.FloatFormat.fp32.round (power*z/scale)
+  let result := round low
+  guard (result == round high && result ≤ Spec.Numerics.FloatFormat.fp32.maxFinite)
+  return result
+
 variable {𝕜 : Type} [Field 𝕜] [LinearOrder 𝕜] [IsStrictOrderedRing 𝕜] [FloorRing 𝕜]
   [Spec.Transcendental 𝕜] {m n : ℕ}
 
