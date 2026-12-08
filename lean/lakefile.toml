@@ -39,3 +39,7 @@ leanOptions = { autoImplicit = false }
 [[lean_lib]]
 name = "ProofCore"
 leanOptions = { autoImplicit = false }
+
+[[lean_lib]]
+name = "RoundedExecution"
+leanOptions = { autoImplicit = false }
